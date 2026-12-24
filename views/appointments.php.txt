@@ -1,0 +1,130 @@
+<?php
+session_start();
+require_once __DIR__ . '/../config/db.php';
+
+$booked = isset($_GET['booked']) && $_GET['booked'] == '1';
+$error = $_GET['error'] ?? '';
+
+// রোগী ও ডাক্তারের তালিকা (ড্রপডাউনের জন্য)
+$patients = [];
+$resPatients = $conn->query("SELECT patient_id, name FROM patients ORDER BY name ASC");
+if ($resPatients) {
+    while ($row = $resPatients->fetch_assoc()) {
+        $patients[] = $row;
+    }
+}
+
+$doctors = [];
+$resDoctors = $conn->query("SELECT doctor_id, name FROM doctors ORDER BY name ASC");
+if ($resDoctors) {
+    while ($row = $resDoctors->fetch_assoc()) {
+        $doctors[] = $row;
+    }
+}
+
+// অ্যাপয়েন্টমেন্ট লিস্ট
+$appointments = [];
+$sql = "SELECT a.appointment_id, a.date, a.time, a.status,
+               p.name AS patient_name, d.name AS doctor_name
+        FROM appointments a
+        LEFT JOIN patients p ON a.patient_id = p.patient_id
+        LEFT JOIN doctors d ON a.doctor_id = d.doctor_id
+        ORDER BY a.date DESC, a.time DESC";
+$resAppointments = $conn->query($sql);
+if ($resAppointments) {
+    while ($row = $resAppointments->fetch_assoc()) {
+        $appointments[] = $row;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>অ্যাপয়েন্টমেন্ট ম্যানেজমেন্ট</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; background: #f7f9fb; }
+        .card { background: #fff; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        select, input, button { padding: 8px 10px; margin-top: 4px; width: 100%; max-width: 360px; }
+        button { background: #0d6efd; color: #fff; border: none; border-radius: 4px; cursor: pointer; margin-top: 14px; }
+        table { width: 100%; border-collapse: collapse; background: #fff; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #eef2f7; }
+        .alert-ok { background: #d1e7dd; color: #0f5132; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; }
+        .alert-err { background: #f8d7da; color: #842029; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; }
+    </style>
+</head>
+<body>
+    <h2>অ্যাপয়েন্টমেন্ট বুকিং ও তালিকা</h2>
+
+    <?php if ($booked): ?>
+        <div class="alert-ok">অ্যাপয়েন্টমেন্ট সফলভাবে বুক করা হয়েছে।</div>
+    <?php endif; ?>
+
+    <?php if ($error !== ''): ?>
+        <div class="alert-err"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+
+    <div class="card">
+        <h3>নতুন অ্যাপয়েন্টমেন্ট বুক করুন</h3>
+        <form action="../controllers/appointment_controller.php" method="POST">
+            <label for="patient_id">রোগী</label>
+            <select name="patient_id" id="patient_id" required>
+                <option value="">-- রোগী নির্বাচন করুন --</option>
+                <?php foreach ($patients as $p): ?>
+                    <option value="<?= (int)$p['patient_id'] ?>"><?= htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <label for="doctor_id">ডাক্তার</label>
+            <select name="doctor_id" id="doctor_id" required>
+                <option value="">-- ডাক্তার নির্বাচন করুন --</option>
+                <?php foreach ($doctors as $d): ?>
+                    <option value="<?= (int)$d['doctor_id'] ?>"><?= htmlspecialchars($d['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+            </select>
+
+            <label for="date">তারিখ</label>
+            <input type="date" name="date" id="date" required>
+
+            <label for="time">সময়</label>
+            <input type="time" name="time" id="time" required>
+
+            <button type="submit">বুক করুন</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>অ্যাপয়েন্টমেন্ট তালিকা</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>রোগী</th>
+                    <th>ডাক্তার</th>
+                    <th>তারিখ</th>
+                    <th>সময়</th>
+                    <th>স্ট্যাটাস</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($appointments)): ?>
+                    <tr><td colspan="6">কোনো অ্যাপয়েন্টমেন্ট পাওয়া যায়নি।</td></tr>
+                <?php else: ?>
+                    <?php foreach ($appointments as $a): ?>
+                        <tr>
+                            <td><?= (int)$a['appointment_id'] ?></td>
+                            <td><?= htmlspecialchars($a['patient_name'] ?? 'N/A', ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($a['doctor_name'] ?? 'N/A', ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($a['date'], ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($a['time'], ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($a['status'], ENT_QUOTES, 'UTF-8') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

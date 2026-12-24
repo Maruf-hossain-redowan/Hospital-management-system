@@ -1,0 +1,23 @@
+<?php
+require_once __DIR__ . '/../config/db.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $patient_id      = (int) ($_POST['patient_id'] ?? 0);
+    $consultation_fee = (float) ($_POST['consultation_fee'] ?? 0);
+    $room_charge      = (float) ($_POST['room_charge'] ?? 0);
+    $other_charge     = (float) ($_POST['other_charge'] ?? 0);
+    $status           = ($_POST['status'] ?? 'Unpaid') === 'Paid' ? 'Paid' : 'Unpaid';
+
+    $total_amount = $consultation_fee + $room_charge + $other_charge;
+
+    $stmt = $conn->prepare("
+        INSERT INTO bills (patient_id, consultation_fee, room_charge, other_charge, total_amount, status)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->bind_param("idddds", $patient_id, $consultation_fee, $room_charge, $other_charge, $total_amount, $status);
+    $stmt->execute();
+    $stmt->close();
+
+    header("Location: ../views/billing.php?created=1");
+    exit;
+}
